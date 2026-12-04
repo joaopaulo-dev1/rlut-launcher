@@ -1,0 +1,8 @@
+{
+  "name": "rlut-launcher",
+  "productName": "RLUT Launcher",
+  "version": "1.0.0",
+  "description": "Rocket League Ultimate Team",
+  "main": "main.js",
+  "private": true
+}

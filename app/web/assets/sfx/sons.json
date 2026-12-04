@@ -1,0 +1,15 @@
+{
+  "move": "rl_move.wav",
+  "tick": "rl_move.wav",
+  "wheelMove": "rl_wheel_move.wav",
+  "edge": "rl_edge.wav",
+  "select": "rl_select.wav",
+  "back": "rl_back.wav",
+  "tab": "rl_tab.wav",
+  "snap": "rl_snap.wav",
+  "open": "rl_open.wav",
+  "wheel": "rl_wheel.wav",
+  "level": "rl_level.wav",
+  "notify": "rl_notify.wav",
+  "error": "rl_error.wav"
+}

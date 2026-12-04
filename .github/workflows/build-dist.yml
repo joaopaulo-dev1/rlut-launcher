@@ -1,0 +1,84 @@
+name: Build & Publish Frontend Dist
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: 'Publicar como GitHub Release (prévia para download e testes)'
+        type: boolean
+        default: false
+      release_tag:
+        description: 'Tag opcional da release (ex: v1.0.0-beta.1 — deixe vazio para tag automática)'
+        type: string
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  quality-gate:
+    name: 1. Esteira de Testes (Bloqueante)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Rodar bateria completa de testes antes de buildar
+        run: node scripts/ci-local.js
+
+  build-dist:
+    name: 2. Gerar & Publicar dist/app.asar
+    needs: quality-gate
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Empacotar dist/app.asar + SHA256 + Manifest
+        run: node scripts/ci-local.js --build
+
+      - name: Publicar artefato dist para download (GitHub Actions)
+        uses: actions/upload-artifact@v4
+        with:
+          name: rlut-frontend-dist-${{ github.run_number }}
+          path: |
+            dist/app.asar
+            dist/app.asar.sha256
+            dist/build-manifest.json
+          retention-days: 30
+
+      - name: Publicar GitHub Release (quando solicitado manualmente)
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ inputs.release_tag }}"
+          if [ -z "$TAG" ]; then
+            TAG="preview-build-${{ github.run_number }}"
+          fi
+          gh release create "$TAG" \
+            dist/app.asar \
+            dist/app.asar.sha256 \
+            dist/build-manifest.json \
+            --title "RLUT Launcher Frontend ($TAG)" \
+            --notes-file dist/build-manifest.json \
+            --prerelease

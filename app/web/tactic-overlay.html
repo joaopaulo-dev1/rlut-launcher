@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>RLUT Postura dos Bots</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: transparent !important;
+      font-family: 'Segoe UI', 'Archivo', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+    }
+    .pill {
+      width: 286px;
+      padding: 14px 20px 12px;
+      border-radius: 16px;
+      background: rgba(13, 18, 28, 0.90);
+      border: 1.5px solid rgba(255, 255, 255, 0.22);
+      box-shadow:
+        0 14px 36px rgba(0, 0, 0, 0.72),
+        0 0 24px color-mix(in srgb, var(--tc, #ffffff) 22%, transparent),
+        inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      text-align: center;
+      opacity: 0;
+      transform: translateY(10px) scale(0.95);
+      transition: opacity 0.18s cubic-bezier(0.16, 1, 0.3, 1),
+                  transform 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+                  border-color 0.2s ease,
+                  box-shadow 0.2s ease;
+    }
+    .pill.is-visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+    .kicker {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
+      color: rgba(210, 220, 236, 0.68);
+      line-height: 1.1;
+    }
+    .title-row {
+      margin-top: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+    }
+    .dir-arrow {
+      font-size: 15px;
+      font-weight: 900;
+      color: rgba(255, 255, 255, 0.24);
+      transition: color 0.16s ease, transform 0.16s ease;
+    }
+    .dir-arrow.pulse {
+      color: var(--tc, #ffffff);
+      transform: scale(1.25);
+    }
+    .title {
+      font-size: 21px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--tc, #ffffff);
+      text-shadow: 0 2px 14px color-mix(in srgb, var(--tc, #ffffff) 38%, rgba(0,0,0,0.85));
+      line-height: 1.15;
+    }
+    .bar {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+      margin: 12px 2px 0;
+    }
+    .bar i {
+      display: block;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      transition: background 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+    }
+    .bar i.on {
+      background: var(--tc, #ffffff);
+      box-shadow: 0 0 12px var(--tc, #ffffff), 0 0 4px #ffffff;
+      transform: scaleY(1.38);
+    }
+    .keys {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      color: rgba(215, 224, 240, 0.62);
+      text-transform: uppercase;
+    }
+    .keys span {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .kbd {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 19px;
+      height: 18px;
+      padding: 0 5px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      color: #ffffff;
+      font-size: 10px;
+      font-weight: 900;
+    }
+    .keys .mid {
+      color: rgba(255, 255, 255, 0.45);
+      font-size: 9.5px;
+      letter-spacing: 0.1em;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div id="pill" class="pill" style="--tc:#ffffff">
+      <div class="kicker">POSTURA DOS BOTS · SEU TIME</div>
+      <div class="title-row">
+        <span id="arr-l" class="dir-arrow">‹</span>
+        <div id="title" class="title">EQUILIBR.</div>
+        <span id="arr-r" class="dir-arrow">›</span>
+      </div>
+      <div id="bar" class="bar">
+        <i></i><i></i><i></i><i class="on"></i><i></i><i></i><i></i>
+      </div>
+      <div class="keys">
+        <span><b class="kbd">B</b> Defesa</span>
+        <span>Ataque <b class="kbd">N</b></span>
+      </div>
+    </div>
+  </div>
+  <script>
+    const TACTICS = [
+      { id: 'goleiro_max', short: 'GOLEIRO MÁX.', sub: 'Defesa Máxima', color: '#38bdf8' },
+      { id: 'ultradefensivo', short: 'ULTRA DEF.', sub: 'Ultradefensivo', color: '#60a5fa' },
+      { id: 'defensivo', short: 'DEFENSIVO', sub: 'Cobertura Segura', color: '#93c5fd' },
+      { id: 'equilibrado', short: 'EQUILIBR.', sub: 'Equilibrado', color: '#ffffff' },
+      { id: 'ataque', short: 'ATAQUE', sub: 'Pressão Ofensiva', color: '#fbbf24' },
+      { id: 'agressivo', short: 'AGRESSIVO', sub: 'Marcação Alta', color: '#fb923c' },
+      { id: 'ataque_total', short: 'ATK TOTAL', sub: 'Ataque Máximo', color: '#f87171' },
+    ];
+
+    const pill = document.getElementById('pill');
+    const titleEl = document.getElementById('title');
+    const subEl = document.getElementById('sub');
+    const arrL = document.getElementById('arr-l');
+    const arrR = document.getElementById('arr-r');
+    const segs = Array.from(document.querySelectorAll('#bar i'));
+
+    let hideTimer = null;
+    let closeWinTimer = null;
+    let audioCtx = null;
+
+    function playTick(direction, idx) {
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        if (!audioCtx) audioCtx = new AC();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        const baseFreq = 320 + (idx * 52) + (direction === 'atk' ? 35 : -20);
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(baseFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.18, now + 0.055);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.08, now + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.085);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.09);
+      } catch { /* ignore audio errors */ }
+    }
+
+    function showTactic(payload = {}) {
+      const idx = Number.isInteger(payload.tacticIndex)
+        ? Math.max(0, Math.min(TACTICS.length - 1, payload.tacticIndex))
+        : Math.max(0, TACTICS.findIndex(t => t.id === payload.tacticId));
+      const t = TACTICS[idx >= 0 ? idx : 3];
+
+      if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
+      if (closeWinTimer) { clearTimeout(closeWinTimer); closeWinTimer = null; }
+
+      pill.style.setProperty('--tc', t.color);
+      titleEl.textContent = t.short;
+      if (subEl) subEl.textContent = t.sub;
+      segs.forEach((el, i) => el.classList.toggle('on', i === idx));
+
+      arrL.classList.toggle('pulse', payload.direction === 'def');
+      arrR.classList.toggle('pulse', payload.direction === 'atk');
+      setTimeout(() => {
+        arrL.classList.remove('pulse');
+        arrR.classList.remove('pulse');
+      }, 240);
+
+      pill.classList.add('is-visible');
+      if (!payload.silent) playTick(payload.direction, idx);
+
+      const holdMs = Math.max(900, Math.min(8000, Number(payload.durationMs || 2600)));
+      hideTimer = setTimeout(() => {
+        pill.classList.remove('is-visible');
+        closeWinTimer = setTimeout(() => {
+          window.overlayAPI?.notifyHidden?.();
+        }, 240);
+      }, holdMs);
+    }
+
+    function hideNow() {
+      if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
+      if (closeWinTimer) { clearTimeout(closeWinTimer); closeWinTimer = null; }
+      pill.classList.remove('is-visible');
+      window.overlayAPI?.notifyHidden?.();
+    }
+
+    window.overlayAPI?.onShow?.(showTactic);
+    window.overlayAPI?.onHide?.(hideNow);
+    window.__showTacticOverlay = showTactic;
+  </script>
+</body>
+</html>

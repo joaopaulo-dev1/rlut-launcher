@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rocket League Ultimate Team</title>
+<!-- Archivo (SIL OFL): fonte livre mais próxima da tipografia do FC, local em fonts/ (funciona offline). -->
+<link rel="stylesheet" href="fonts/archivo.css">
+<link rel="stylesheet" href="styles.css?v=10">
+</head>
+<body data-bg="inicio" data-input="pad">
+<!-- gradientes compartilhados pelos SVGs gerados no JS -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="flame" x1="1" y1="0" x2="0" y2="0">
+      <stop offset="0" stop-color="#fff6c2"/><stop offset=".35" stop-color="#ffb02e"/><stop offset="1" stop-color="#ff3d00" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="gcoin" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffe9a0"/><stop offset="1" stop-color="#c8901f"/>
+    </linearGradient>
+    <radialGradient id="gball" cx="35%" cy="30%" r="75%">
+      <stop offset="0" stop-color="#ffffff"/><stop offset=".45" stop-color="#cfd8e6"/><stop offset="1" stop-color="#4c5668"/>
+    </radialGradient>
+    <radialGradient id="gfl"><stop offset="0" stop-color="#fff"/><stop offset=".25" stop-color="#dfefff" stop-opacity=".9"/><stop offset="1" stop-color="#9fd0ff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="gpitch" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1d4a2a"/><stop offset="1" stop-color="#0a1f10"/>
+    </linearGradient>
+    <linearGradient id="gstands" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0c1626"/><stop offset="1" stop-color="#16243b"/>
+    </linearGradient>
+  </defs>
+</svg>
+
+<div id="stage">
+  <div id="bg"></div>
+  <header id="top">
+    <div class="logo" id="logo"></div>
+    <div id="navrow">
+      <div class="hubhead" id="hubhead"></div>
+      <div class="sep" id="sep"></div>
+      <nav class="subtabs" id="subtabs"></nav>
+    </div>
+    <div id="wheel-scrim" aria-hidden="true"></div>
+    <div id="wheel" hidden></div>
+    <div class="wallet" id="wallet"></div>
+  </header>
+  <main id="content"></main>
+  <footer id="foot">
+    <div class="hints" id="hints"></div>
+    <div class="status" id="status"></div>
+  </footer>
+  <div id="overlay" hidden></div>
+  <div id="toast"></div>
+</div>
+
+<!-- Prévia Pré-Partida estilo FIFA / EA SPORTS FC 26 (Mapa + Escalações + Overall dos 2 times) -->
+<div id="fc-prematch" hidden aria-live="polite"></div>
+
+<!-- Tela de carregamento estilo EA SPORTS FC 26 (preto puro para Rocket League; fundo de estádio para Loja/Mercado/Jogar) -->
+<div id="fc-loading" hidden aria-live="polite">
+  <video id="fc-loading-vid" class="fcl-src-vid" src="assets/loading-logo.mp4" muted loop playsinline preload="auto"></video>
+  <div id="fcl-label" class="fcl-label" hidden></div>
+  <div class="fcl-badge">
+    <canvas id="fc-loading-canvas"></canvas>
+  </div>
+</div>
+
+<script src="data.js?v=7"></script>
+<script src="hubs.js?v=9"></script>
+<script src="arena.js?v=5"></script>
+<script src="sfx.js?v=9"></script>
+<script src="connect.js?v=1"></script>
+<script src="club.js?v=3"></script>
+<script src="bots.js?v=5"></script>
+<script src="squads.js?v=7"></script>
+<script src="modes.js?v=1"></script>
+<script src="app.js?v=17"></script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+name: Frontend CI (PR Quality Gate)
+
+on:
+  pull_request:
+    branches: [ main ]
+  push:
+    branches-ignore: [ main ]
+
+concurrency:
+  group: ci-frontend-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality-gate:
+    name: Sintaxe, Integridade & Bateria de Testes
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 24 (SQLite nativo)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Configurar Python 3.12 (validação run_match.py)
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Executar Esteira Completa + Testes (Stages 2, 3, 4 e 5)
+        run: node scripts/ci-local.js --build
+
+      - name: Exibir resumo do artefato validado
+        run: |
+          cat dist/build-manifest.json
+          cat dist/app.asar.sha256
