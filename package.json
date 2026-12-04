@@ -11,6 +11,7 @@
     "test": "node scripts/ci-local.js",
     "ci": "node scripts/ci-local.js",
     "build:dist": "node scripts/ci-local.js --build",
-    "deploy:local": "node scripts/ci-local.js --build --deploy"
+    "build:full": "node scripts/ci-local.js --build --package",
+    "deploy:local": "node scripts/ci-local.js --build --package --deploy"
   }
 }
