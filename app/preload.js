@@ -110,4 +110,12 @@ contextBridge.exposeInMainWorld('rlutAPI', {
     getStatus: () => ipcRenderer.invoke('backend:get-status'),
     setConfig: patch => ipcRenderer.invoke('backend:set-config', patch || {}),
   },
+
+  // Sandbox do Ambiente de Desenvolvimento (retorna devMode: false em produção)
+  dev: {
+    getInfo: () => ipcRenderer.invoke('dev:get-info'),
+    grantSandboxFunds: () => ipcRenderer.invoke('dev:grant-sandbox-funds'),
+    reloadUi: () => ipcRenderer.invoke('dev:reload-ui'),
+    toggleDevTools: () => ipcRenderer.invoke('dev:toggle-devtools'),
+  },
 });

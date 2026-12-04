@@ -2742,6 +2742,49 @@ function fit() {
   st.style.top = `${(innerHeight - 1080 * s) / 2}px`;
 }
 
+async function initDevSandboxToolbar() {
+  if (!window.rlutAPI?.dev?.getInfo) return;
+  try {
+    const info = await window.rlutAPI.dev.getInfo();
+    if (!info || !info.devMode) return;
+    const bar = document.createElement('div');
+    bar.id = 'rlut-dev-bar';
+    bar.className = 'rlut-dev-bar';
+    bar.innerHTML = `
+      <span class="dev-pill-badge" title="${esc(info.userDataDir || '')}">DEV · ${info.isolatedData ? 'BANCO ISOLADO' : 'PROD DATA'}</span>
+      <button type="button" data-dev="lootbox" title="Ir direto para a Loja / Pacotes (sem loading de 3s)">Lootbox</button>
+      <button type="button" data-dev="coins" title="Adicionar +100.000 moedas e +5.000 pts no banco DEV">+100k</button>
+      <button type="button" data-dev="reload" title="Recarregar interface sem cache">Reload</button>
+      <button type="button" data-dev="devtools" title="Abrir/fechar Chrome DevTools">DevTools</button>
+      <button type="button" data-dev="min" title="Recolher/expandir barra DEV">−</button>
+    `;
+    bar.addEventListener('click', async ev => {
+      const btn = ev.target.closest('button[data-dev]');
+      if (!btn) return;
+      const act = btn.dataset.dev;
+      if (act === 'min') {
+        bar.classList.toggle('is-mini');
+        btn.textContent = bar.classList.contains('is-mini') ? '+' : '−';
+      } else if (act === 'lootbox') {
+        openSection('loja', null, { skipLoading: true });
+      } else if (act === 'coins') {
+        const res = await window.rlutAPI.dev.grantSandboxFunds();
+        if (res?.ok) {
+          if (typeof applyClubProfile === 'function' && res.profile) applyClubProfile(res.profile);
+          toast('DEV Sandbox: +100.000 moedas e +5.000 pts adicionados (banco isolado)');
+        } else {
+          toast(res?.error || 'Crie um clube DEV primeiro para adicionar moedas');
+        }
+      } else if (act === 'reload') {
+        window.rlutAPI.dev.reloadUi();
+      } else if (act === 'devtools') {
+        window.rlutAPI.dev.toggleDevTools();
+      }
+    });
+    document.body.appendChild(bar);
+  } catch { /* ignore in prod */ }
+}
+
 /* ---------------- boot ---------------- */
 function boot() {
   fit(); addEventListener('resize', fit);
@@ -2760,6 +2803,7 @@ function boot() {
   initRocketLeagueBridge();
   if (typeof initRlbotBridge === 'function') initRlbotBridge();
   if (typeof initUltimateTeamClub === 'function') initUltimateTeamClub();
+  initDevSandboxToolbar();
   resumeGamepadPolling();
 }
 boot();

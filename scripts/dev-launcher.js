@@ -34,10 +34,28 @@ function findElectronExe() {
 
 const args = process.argv.slice(2);
 const wantFullscreen = args.includes('--fullscreen');
+const useProdData = args.includes('--prod-data');
 const apiArg = args.find(a => a.startsWith('--api='));
-const apiUrl = apiArg ? apiArg.slice('--api='.length).trim() : (process.env.RLUT_API_URL || '');
 const devPortArg = args.find(a => a.startsWith('--cdp='));
 const cdpPort = devPortArg ? devPortArg.slice('--cdp='.length).trim() : '';
+
+// Carrega .env.development automaticamente (se existir na raiz do projeto)
+function loadDotEnv(filePath) {
+  const out = {};
+  if (!fs.existsSync(filePath)) return out;
+  const lines = fs.readFileSync(filePath, 'utf8').split(/\r?\n/);
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const eq = line.indexOf('=');
+    if (eq < 1) continue;
+    out[line.slice(0, eq).trim()] = line.slice(eq + 1).trim();
+  }
+  return out;
+}
+const devEnvFile = loadDotEnv(path.join(ROOT, '.env.development'));
+const apiUrl = apiArg ? apiArg.slice('--api='.length).trim() : (process.env.RLUT_API_URL || devEnvFile.RLUT_API_URL || '');
+const devDataDir = path.join(process.env.APPDATA || ROOT, 'RLUT Launcher DEV');
 
 const exe = findElectronExe();
 if (!exe) {
@@ -51,20 +69,25 @@ let closing = false;
 let mainRestartTimer = null;
 
 function launchElectron() {
-  const env = { ...process.env };
+  const env = { ...devEnvFile, ...process.env };
   delete env.ELECTRON_RUN_AS_NODE;
   env.ELECTRON_NO_ASAR = '1';
   env.RLUT_DEV_MODE = '1';
+  env.RLUT_ENV = 'development';
+  env.RLUT_DEV_WEB_DIR = path.join(APP_DIR, 'web');
+  if (useProdData) env.RLUT_USE_PROD_DATA = '1';
+  else env.RLUT_USER_DATA_DIR = devDataDir;
   if (wantFullscreen) env.RLUT_DEV_FULLSCREEN = '1';
   if (apiUrl) env.RLUT_API_URL = apiUrl;
 
   const spawnArgs = [APP_DIR];
   if (cdpPort) spawnArgs.push(`--remote-debugging-port=${cdpPort}`);
 
-  console.log(`\n[DEV] Iniciando RLUT Launcher em tempo real (pasta app/ direta)...`);
-  if (apiUrl) console.log(`[DEV] Backend Go configurado: ${apiUrl}`);
-  console.log(`[DEV] Hot-swap CSS + Live-reload JS/HTML ativos | Ctrl+Shift+I abre DevTools | F11 alterna Tela Cheia`);
-  console.log(`[DEV] Digite 'r' + Enter para reiniciar manualmente, ou Ctrl+C para sair.\n`);
+  console.log(`\n[DEV] Ambiente de Desenvolvimento iniciado em tempo real (pasta app/ direta)`);
+  console.log(`[DEV] Banco/Perfil: ${useProdData ? 'PRODUCAO (--prod-data)' : `ISOLADO em ${devDataDir}`}`);
+  if (apiUrl) console.log(`[DEV] Backend Go (DEV): ${apiUrl} (modo ${env.RLUT_BACKEND_MODE || 'hybrid'})`);
+  console.log(`[DEV] Hot-swap CSS + Live-reload JS/HTML + Barra Sandbox DEV (Lootbox/+100k) ativos!`);
+  console.log(`[DEV] Ctrl+Shift+I abre DevTools | F11 alterna Tela Cheia | 'r'+Enter reinicia.\n`);
 
   child = spawn(exe, spawnArgs, {
     cwd: ROOT,

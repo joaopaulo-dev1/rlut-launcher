@@ -1,0 +1,38 @@
+name: Dev Environment Preview (develop)
+
+on:
+  push:
+    branches: [ develop ]
+  workflow_dispatch:
+
+jobs:
+  dev-quality-gate:
+    name: 1. Esteira DEV (Testes + Sintaxe)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Executar bateria completa de testes + build preview DEV
+        run: node scripts/ci-local.js --build
+
+      - name: Publicar artefato DEV Preview (dist/app.asar)
+        uses: actions/upload-artifact@v4
+        with:
+          name: rlut-dev-preview-${{ github.run_number }}
+          path: |
+            dist/app.asar
+            dist/app.asar.sha256
+            dist/build-manifest.json
+          retention-days: 14
