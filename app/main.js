@@ -18,7 +18,18 @@ const { SquadService } = require('./src/main/squadService');
 const { RLBotManager } = require('./src/main/rlbotManager');
 const { RlutApiClient } = require('./src/main/apiClient');
 
-const WEB = path.join(__dirname, 'web');
+const IS_DEV_MODE = process.env.RLUT_DEV_MODE === '1';
+const WEB = (IS_DEV_MODE && process.env.RLUT_DEV_WEB_DIR && fs.existsSync(process.env.RLUT_DEV_WEB_DIR))
+  ? path.resolve(process.env.RLUT_DEV_WEB_DIR)
+  : path.join(__dirname, 'web');
+
+// Ambiente de Desenvolvimento isolado: usa pasta userData/SQLite própria para nunca misturar com produção
+if (IS_DEV_MODE && process.env.RLUT_USE_PROD_DATA !== '1') {
+  const customDevDir = process.env.RLUT_USER_DATA_DIR
+    ? path.resolve(process.env.RLUT_USER_DATA_DIR)
+    : path.join(app.getPath('appData'), 'RLUT Launcher DEV');
+  app.setPath('userData', customDevDir);
+}
 
 // Esquema próprio app://rlut/ : o menu roda em origem segura, preservando localStorage, fetch local e streaming de vídeo MP4
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
@@ -811,6 +822,38 @@ function registerIpcHandlers() {
     const cfg = apiClient.configure(patch || {});
     const health = cfg.configured ? await apiClient.health() : null;
     return { ok: true, config: cfg, health };
+  });
+
+  // Sandbox do Ambiente de Desenvolvimento (ativo SOMENTE com RLUT_DEV_MODE=1)
+  ipcMain.handle('dev:get-info', async () => ({
+    devMode: IS_DEV_MODE,
+    env: IS_DEV_MODE ? (process.env.RLUT_ENV || 'development') : 'production',
+    isolatedData: IS_DEV_MODE && process.env.RLUT_USE_PROD_DATA !== '1',
+    userDataDir: IS_DEV_MODE ? app.getPath('userData') : null,
+    webDir: IS_DEV_MODE ? WEB : null,
+    backendMode: apiClient ? apiClient.getConfig().mode : 'local',
+    backendUrl: apiClient ? apiClient.getConfig().baseUrl : '',
+  }));
+  ipcMain.handle('dev:grant-sandbox-funds', async () => {
+    if (!IS_DEV_MODE) return { ok: false, error: 'Disponível somente no ambiente de desenvolvimento.' };
+    try {
+      const res = cardPackService.grantReward({ coins: 100000, points: 5000, source: 'dev_sandbox' });
+      const profile = clubService.getActiveProfile();
+      if (profile) sendToRenderer('ut:profile-updated', profile);
+      return { ok: true, ...res, profile };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+  ipcMain.handle('dev:reload-ui', async () => {
+    if (!IS_DEV_MODE || !win || win.isDestroyed()) return { ok: false };
+    win.webContents.reloadIgnoringCache();
+    return { ok: true };
+  });
+  ipcMain.handle('dev:toggle-devtools', async () => {
+    if (!IS_DEV_MODE || !win || win.isDestroyed()) return { ok: false };
+    win.webContents.toggleDevTools();
+    return { ok: true };
   });
 }
 
