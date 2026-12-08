@@ -2,9 +2,9 @@ name: Frontend CI (PR Quality Gate)
 
 on:
   pull_request:
-    branches: [ main ]
+    branches: [ main, develop ]
   push:
-    branches-ignore: [ main ]
+    branches-ignore: [ main, develop ]
 
 concurrency:
   group: ci-frontend-${{ github.ref }}
