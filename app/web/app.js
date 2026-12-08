@@ -919,7 +919,8 @@ function renderStatus() {
   else if (RL.diagnostics && !RL.diagnostics.validation?.ok) { rlCls = 'err'; rlTxt = 'RL Configurar'; }
   else if (RL.diagnostics?.config?.offlineNoEacMode === false) { rlTxt = 'RL Online (Epic)'; }
   const connCounts = typeof RL_CONNECT !== 'undefined' ? RL_CONNECT.getCounts() : { online: 3, total: 12, party: 1 };
-  $('#status').innerHTML = `<span class="s-rl ${rlCls}" data-rl-cfg title="Configurações e diagnóstico do Rocket League"><i></i><span>${esc(rlTxt)}</span></span>
+  const onlinePill = typeof renderOnlineStatusPillHtml === 'function' ? renderOnlineStatusPillHtml() : '';
+  $('#status').innerHTML = `${onlinePill}<span class="s-rl ${rlCls}" data-rl-cfg title="Configurações e diagnóstico do Rocket League"><i></i><span>${esc(rlTxt)}</span></span>
     <span class="s-hub" data-btn="VIEW" title="Abrir RL Connect (Lista de Amigos)">${glyph('VIEW')}<span>RL HUB</span></span>
     <span class="s-friends" data-btn="VIEW" title="Amigos Online e Grupo">
       <svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z" fill="#dfe3ea"/><path d="M16 8a5 5 0 0 1 0 8" stroke="#dfe3ea" stroke-width="2" fill="none" stroke-linecap="round"/></svg><span class="on">${connCounts.party}</span>
@@ -2616,7 +2617,16 @@ const KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 
 const TYPING_KEYS = { ArrowUp: 'up', ArrowDown: 'down', Enter: 'A', NumpadEnter: 'A', Escape: 'B' };
 addEventListener('keydown', e => {
   if (isFcLoadingOpen()) { e.preventDefault(); return; }
-  const typing = document.activeElement?.tagName === 'INPUT';
+  const activeTag = document.activeElement?.tagName;
+  const typing = activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT';
+  if (UI.overlay?.allowNativeTyping) {
+    if (e.code === 'Escape') {
+      e.preventDefault();
+      press('B');
+      return;
+    }
+    if (typing) return;
+  }
   const a = (typing ? TYPING_KEYS : KEYS)[e.code];
   if (!a) return;
   e.preventDefault();
@@ -2635,6 +2645,7 @@ function bindMouse() {
   });
   stage.addEventListener('click', e => {
     if (UI.wheel) { const it = e.target.closest('.wh-i'); if (it) { UI.wheel.i = +it.dataset.k; wheelSelect(); } else closeWheel(); return; }
+    if (e.target.closest('[data-online-modal]')) { if (typeof openOnlineAccountModal === 'function') openOnlineAccountModal(); return; }
     if (e.target.closest('[data-rl-cfg]')) { openSection('opcoes', 'rocketleague'); return; }
     if (e.target.closest('[data-open-profile]')) { go('hub:perfil'); return; }
     const hint = e.target.closest('[data-btn]'); if (hint) { press(hint.dataset.btn); return; }
@@ -2643,7 +2654,7 @@ function bindMouse() {
       if (e.target.closest('[data-back]')) { back(); return; }
       const tab = e.target.closest('[data-tab]'); if (tab) { selectTab(tab.dataset.tab); return; }
     }
-    if (e.target.tagName === 'INPUT') return;
+    if (['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON', 'LABEL'].includes(e.target.tagName)) return;
     const n = e.target.closest('.nav');
     if (n && inScope(n) && !n.classList.contains('disabled')) { setFocus(n); press('A'); }
     else if (UI.overlay && e.target.id === 'overlay') press('B');
@@ -2801,6 +2812,7 @@ function boot() {
   bindMouse();
   bindWindowFocusGuards();
   initRocketLeagueBridge();
+  if (typeof initOnlineBridge === 'function') initOnlineBridge();
   if (typeof initRlbotBridge === 'function') initRlbotBridge();
   if (typeof initUltimateTeamClub === 'function') initUltimateTeamClub();
   initDevSandboxToolbar();

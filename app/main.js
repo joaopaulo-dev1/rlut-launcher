@@ -509,7 +509,10 @@ function registerIpcHandlers() {
 
   ipcMain.handle('ut:update-club', async (_event, payload) => {
     try {
-      const res = clubService.updateClubIdentity(payload || {});
+      const res = await apiClient.withFallback(
+        () => apiClient.updateClub(payload || {}),
+        () => clubService.updateClubIdentity(payload || {}),
+      );
       return { ok: true, ...res };
     } catch (err) {
       logger.warn('CLUB_UPDATE_ERROR', 'Falha ao atualizar identidade do clube', { error: err.message });
@@ -548,7 +551,12 @@ function registerIpcHandlers() {
 
   ipcMain.handle('ut:pack-buy', async (_event, payload) => {
     try {
-      return { ok: true, ...cardPackService.buyPack(payload || {}) };
+      const p = payload || {};
+      const res = await apiClient.withFallback(
+        () => apiClient.buyPack(p.packId, { currency: p.currency || 'coins', operationId: p.operationId }),
+        () => cardPackService.buyPack(p),
+      );
+      return { ok: true, ...res };
     } catch (err) {
       logger.warn('PACK_BUY_ERROR', 'Falha na compra de pacote', { error: err.message });
       return { ok: false, error: err.message };
@@ -557,7 +565,12 @@ function registerIpcHandlers() {
 
   ipcMain.handle('ut:pack-open', async (_event, payload) => {
     try {
-      return { ok: true, ...cardPackService.openPack(payload || {}) };
+      const p = payload || {};
+      const res = await apiClient.withFallback(
+        () => apiClient.openPack(p.inventoryPackId || p.packId, { operationId: p.operationId }),
+        () => cardPackService.openPack(p),
+      );
+      return { ok: true, ...res };
     } catch (err) {
       logger.warn('PACK_OPEN_ERROR', 'Falha na abertura de pacote', { error: err.message });
       return { ok: false, error: err.message };
@@ -590,7 +603,12 @@ function registerIpcHandlers() {
 
   ipcMain.handle('ut:market-buy', async (_event, payload) => {
     try {
-      return { ok: true, ...cardPackService.buyMarketCard(payload || {}) };
+      const p = payload || {};
+      const res = await apiClient.withFallback(
+        () => apiClient.buyMarketCard(p.botCardId || p.playerId, { operationId: p.operationId }),
+        () => cardPackService.buyMarketCard(p),
+      );
+      return { ok: true, ...res };
     } catch (err) {
       logger.warn('MARKET_BUY_ERROR', 'Falha na compra no Mercado', { error: err.message });
       return { ok: false, error: err.message };
@@ -608,7 +626,12 @@ function registerIpcHandlers() {
 
   ipcMain.handle('ut:evo-apply', async (_event, payload) => {
     try {
-      return { ok: true, ...cardPackService.applyEvolutionBoost(payload || {}) };
+      const p = payload || {};
+      const res = await apiClient.withFallback(
+        () => apiClient.applyEvolution(p),
+        () => cardPackService.applyEvolutionBoost(p),
+      );
+      return { ok: true, ...res };
     } catch (err) {
       logger.warn('EVO_ERROR', 'Falha ao aplicar evolução', { error: err.message });
       return { ok: false, error: err.message };
@@ -811,17 +834,48 @@ function registerIpcHandlers() {
     return { ok: true };
   });
 
-  // Integração com Backend Go (status / health / configuração de URL e modo)
-  ipcMain.handle('backend:get-status', async () => {
-    if (!apiClient) return { ok: false, configured: false, mode: 'local' };
-    const health = await apiClient.health();
-    return { ok: true, config: apiClient.getConfig(), health };
+  // Integração com Backend Go (status / health / configuração / Login / Cadastro / Logout)
+  ipcMain.handle('backend:get-status', async (_event, opts) => {
+    if (!apiClient) return { ok: false, configured: false, mode: 'local', summary: { state: 'local_only', label: 'Modo Local' } };
+    const health = (opts?.ping !== false && apiClient.getConfig().configured)
+      ? await apiClient.health()
+      : apiClient.lastHealth;
+    return { ok: true, config: apiClient.getConfig(), health, summary: apiClient.getConnectionSummary() };
   });
   ipcMain.handle('backend:set-config', async (_event, patch) => {
     if (!apiClient) return { ok: false, error: 'Cliente de API não inicializado.' };
     const cfg = apiClient.configure(patch || {});
     const health = cfg.configured ? await apiClient.health() : null;
-    return { ok: true, config: cfg, health };
+    return { ok: true, config: apiClient.getConfig(), health, summary: apiClient.getConnectionSummary() };
+  });
+  ipcMain.handle('backend:login', async (_event, payload) => {
+    if (!apiClient) return { ok: false, error: 'Cliente de API não inicializado.' };
+    try {
+      const res = await apiClient.login(payload || {});
+      return { ok: true, ...res, config: apiClient.getConfig(), summary: apiClient.getConnectionSummary() };
+    } catch (err) {
+      logger.warn('BACKEND_LOGIN_ERROR', 'Falha no login online', { error: err.message });
+      return { ok: false, error: err.message, code: err.code || null, summary: apiClient.getConnectionSummary() };
+    }
+  });
+  ipcMain.handle('backend:register', async (_event, payload) => {
+    if (!apiClient) return { ok: false, error: 'Cliente de API não inicializado.' };
+    try {
+      const res = await apiClient.register(payload || {});
+      return { ok: true, ...res, config: apiClient.getConfig(), summary: apiClient.getConnectionSummary() };
+    } catch (err) {
+      logger.warn('BACKEND_REGISTER_ERROR', 'Falha no cadastro online', { error: err.message });
+      return { ok: false, error: err.message, code: err.code || null, summary: apiClient.getConnectionSummary() };
+    }
+  });
+  ipcMain.handle('backend:logout', async () => {
+    if (!apiClient) return { ok: false, error: 'Cliente de API não inicializado.' };
+    try {
+      const res = await apiClient.logout();
+      return { ok: true, ...res, config: apiClient.getConfig(), summary: apiClient.getConnectionSummary() };
+    } catch (err) {
+      return { ok: false, error: err.message, summary: apiClient.getConnectionSummary() };
+    }
   });
 
   // Sandbox do Ambiente de Desenvolvimento (ativo SOMENTE com RLUT_DEV_MODE=1)
@@ -995,7 +1049,8 @@ app.whenReady().then(async () => {
   });
 
   configStore = new ConfigStore(userDataDir, logger);
-  apiClient = new RlutApiClient({ logger });
+  apiClient = new RlutApiClient({ configStore, logger });
+  apiClient.on('status-changed', summary => sendToRenderer('backend:status', summary));
   rlutDb = new RlutDatabase(path.join(userDataDir, 'data', 'rlut.db'), logger);
   clubService = new ClubService(rlutDb, logger);
   cardPackService = new CardPackService(rlutDb, clubService, logger);
@@ -1029,6 +1084,16 @@ app.whenReady().then(async () => {
     } else if (payload.eventType === 'ended') {
       hideTacticOverlay(true);
       if (payload.completedNormally) {
+        if (apiClient?.isAuthenticatedRemoteReady() && payload.state) {
+          apiClient.submitMatchResult({
+            mode: payload.state.modeName || 'aimatch',
+            series: payload.state.seriesShort || 'MD1',
+            blueScore: Number(payload.state.blueScore || 0),
+            orangeScore: Number(payload.state.orangeScore || 0),
+            won: Number(payload.state.seriesBlueWins || payload.state.blueScore || 0) >= Number(payload.state.seriesOrangeWins || payload.state.orangeScore || 0),
+            blueTactic: payload.state.blueTactic || 'equilibrado',
+          }).catch(err => logger?.warn('BACKEND_MATCH_SYNC_ERR', 'Falha ao enviar resultado da partida ao backend Go', { error: err.message }));
+        }
         sendToRenderer('app:series-complete-return', {
           state: payload.state,
           target: 'jogar/foryou',
@@ -1100,6 +1165,9 @@ app.whenReady().then(async () => {
   ensureTacticOverlayWindow();
 
   await processManager.syncExistingProcess();
+  if (apiClient && apiClient.isRemoteEnabled()) {
+    apiClient.health().catch(() => {});
+  }
 });
 
 app.on('before-quit', () => {

@@ -9,6 +9,55 @@ Este documento define o contrato HTTP/JSON entre o **RLUT Launcher (Frontend Ele
 
 ---
 
+## 0. Autenticação & Conta Online (JWT)
+
+### `POST /api/v1/auth/register`
+Cria uma nova conta online + clube inicial do jogador.
+
+**Request:**
+```json
+{
+  "displayName": "Joao",
+  "email": "joao@email.com",
+  "password": "minha-senha-segura",
+  "clubName": "RLUT FC",
+  "shortTag": "RLU"
+}
+```
+**Response `201 Created` (ou `200 OK`):**
+```json
+{
+  "accessToken": "<jwt-access>",
+  "refreshToken": "<jwt-refresh>",
+  "user": {
+    "id": "usr_1",
+    "email": "joao@email.com",
+    "displayName": "Joao",
+    "clubName": "RLUT FC"
+  }
+}
+```
+
+### `POST /api/v1/auth/login`
+**Request:** `{ "email": "joao@email.com", "password": "minha-senha-segura" }`
+**Response `200 OK`:** mesmo formato do `register` (`accessToken`, `refreshToken`, `user`).
+
+### `POST /api/v1/auth/refresh`
+Chamado automaticamente pelo launcher quando qualquer endpoint autenticado retorna `401 Unauthorized`.
+**Request:** `{ "refreshToken": "<jwt-refresh>" }`
+**Response `200 OK`:** `{ "accessToken": "<novo-jwt>", "refreshToken": "<novo-refresh>", "user": { ... } }`
+
+### `GET /api/v1/auth/me`
+Header: `Authorization: Bearer <accessToken>`
+**Response `200 OK`:** `{ "user": { "id": "usr_1", "email": "...", "displayName": "...", "clubName": "..." } }`
+
+### `POST /api/v1/auth/logout`
+Revoga o `refreshToken` atual.
+**Request:** `{ "refreshToken": "<jwt-refresh>" }`
+**Response `200 OK`:** `{ "ok": true }`
+
+---
+
 ## 1. Health Check
 
 ### `GET /api/v1/health`
