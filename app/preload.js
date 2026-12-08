@@ -105,10 +105,19 @@ contextBridge.exposeInMainWorld('rlutAPI', {
     previewTacticOverlay: payload => ipcRenderer.invoke('rlbot:preview-tactic-overlay', payload || {}),
   },
 
-  // Integração com Backend Go (docs/API_CONTRACT.md)
+  // Integração com Backend Go + Conta Online (docs/API_CONTRACT.md)
   backend: {
-    getStatus: () => ipcRenderer.invoke('backend:get-status'),
+    getStatus: opts => ipcRenderer.invoke('backend:get-status', opts || {}),
     setConfig: patch => ipcRenderer.invoke('backend:set-config', patch || {}),
+    login: payload => ipcRenderer.invoke('backend:login', payload || {}),
+    register: payload => ipcRenderer.invoke('backend:register', payload || {}),
+    logout: () => ipcRenderer.invoke('backend:logout'),
+    onStatus: handler => {
+      if (typeof handler !== 'function') return () => {};
+      const listener = (_event, summary) => handler(summary);
+      ipcRenderer.on('backend:status', listener);
+      return () => ipcRenderer.removeListener('backend:status', listener);
+    },
   },
 
   // Sandbox do Ambiente de Desenvolvimento (retorna devMode: false em produção)

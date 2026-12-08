@@ -8,6 +8,7 @@ const { execFileSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const { Logger } = require(path.join(ROOT, 'app', 'src', 'main', 'logger'));
+const { ConfigStore } = require(path.join(ROOT, 'app', 'src', 'main', 'configStore'));
 const { RlutDatabase } = require(path.join(ROOT, 'app', 'src', 'main', 'database'));
 const { ClubService } = require(path.join(ROOT, 'app', 'src', 'main', 'clubService'));
 const { CardPackService } = require(path.join(ROOT, 'app', 'src', 'main', 'cardPackService'));
@@ -166,6 +167,147 @@ async function run() {
       assert.strictEqual(fallbackVal.source, 'local_sqlite');
     } finally {
       await new Promise(resolve => srv.close(resolve));
+    }
+  });
+
+  await test('7. Auth JWT (Register, Login, Persistência ConfigStore, Auto-Refresh 401, Logout e Remote AUTH_REQUIRED)', async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rlut-ci-auth-'));
+    let refreshCount = 0;
+    let logoutCalled = false;
+    let currentValidAccess = 'jwt-access-v1';
+
+    const srv = http.createServer((req, res) => {
+      let bodyStr = '';
+      req.on('data', chunk => { bodyStr += chunk; });
+      req.on('end', () => {
+        res.setHeader('Content-Type', 'application/json');
+        let body = {};
+        if (bodyStr) {
+          try { body = JSON.parse(bodyStr); } catch { body = {}; }
+        }
+        if (req.url === '/api/v1/health') {
+          res.end(JSON.stringify({ ok: true, service: 'rlut-backend-go', version: '0.2.0-ci' }));
+          return;
+        }
+        if (req.url === '/api/v1/auth/register' && req.method === 'POST') {
+          currentValidAccess = 'jwt-access-v1';
+          res.statusCode = 201;
+          res.end(JSON.stringify({
+            accessToken: currentValidAccess,
+            refreshToken: 'jwt-refresh-v1',
+            user: { id: 'usr-go-1', email: body.email, displayName: body.displayName, clubName: body.clubName },
+          }));
+          return;
+        }
+        if (req.url === '/api/v1/auth/login' && req.method === 'POST') {
+          if (body.password !== 'senha123') {
+            res.statusCode = 401;
+            res.end(JSON.stringify({ error: 'Credenciais inválidas' }));
+            return;
+          }
+          currentValidAccess = 'jwt-access-login';
+          res.end(JSON.stringify({
+            accessToken: currentValidAccess,
+            refreshToken: 'jwt-refresh-login',
+            user: { id: 'usr-go-1', email: body.email, displayName: 'JoaoPro', clubName: 'Rocket United' },
+          }));
+          return;
+        }
+        if (req.url === '/api/v1/auth/refresh' && req.method === 'POST') {
+          refreshCount++;
+          currentValidAccess = `jwt-access-refreshed-${refreshCount}`;
+          res.end(JSON.stringify({
+            accessToken: currentValidAccess,
+            refreshToken: `jwt-refresh-refreshed-${refreshCount}`,
+          }));
+          return;
+        }
+        if (req.url === '/api/v1/auth/me' && req.method === 'GET') {
+          if (req.headers.authorization !== `Bearer ${currentValidAccess}`) {
+            res.statusCode = 401;
+            res.end(JSON.stringify({ error: 'token expirado' }));
+            return;
+          }
+          res.end(JSON.stringify({
+            user: { id: 'usr-go-1', email: 'joao@rlut.gg', displayName: 'JoaoPro', clubName: 'Rocket United' },
+          }));
+          return;
+        }
+        if (req.url === '/api/v1/auth/logout' && req.method === 'POST') {
+          logoutCalled = true;
+          res.end(JSON.stringify({ ok: true }));
+          return;
+        }
+        res.statusCode = 404;
+        res.end(JSON.stringify({ error: 'not found' }));
+      });
+    });
+
+    await new Promise(resolve => srv.listen(0, '127.0.0.1', resolve));
+    const port = srv.address().port;
+    const baseUrl = `http://127.0.0.1:${port}`;
+
+    try {
+      const logger = new Logger(path.join(tmp, 'logs'));
+      const configStore = new ConfigStore(tmp, logger);
+      const client = new RlutApiClient({ configStore, logger });
+      client.configure({ apiUrl: baseUrl, mode: 'hybrid' });
+
+      // 1. Register persiste tokens + user no ConfigStore
+      const reg = await client.register({
+        displayName: 'JoaoPro',
+        email: 'joao@rlut.gg',
+        password: 'senha123',
+        clubName: 'Rocket United',
+        shortTag: 'RKU',
+      });
+      assert.strictEqual(reg.authenticated, true);
+      assert.strictEqual(reg.user.displayName, 'JoaoPro');
+
+      // 2. Nova instância (simulando reinício do launcher) restaura sessão do ConfigStore
+      const clientReloaded = new RlutApiClient({ configStore: new ConfigStore(tmp, logger), logger });
+      assert.strictEqual(clientReloaded.baseUrl, baseUrl);
+      assert.strictEqual(clientReloaded.mode, 'hybrid');
+      assert.strictEqual(clientReloaded.token, 'jwt-access-v1');
+      assert.strictEqual(clientReloaded.user.email, 'joao@rlut.gg');
+
+      // 3. Simula expiração de accessToken -> 401 dispara POST /api/v1/auth/refresh + retry automático
+      currentValidAccess = 'force-expired-on-server';
+      const me = await clientReloaded.getMe();
+      assert.strictEqual(refreshCount, 1, 'Esperava 1 renovação automática de JWT após 401');
+      assert.strictEqual(me.user.displayName, 'JoaoPro');
+      assert.strictEqual(clientReloaded.token, 'jwt-access-refreshed-1');
+
+      // 4. Logout limpa sessão no servidor e no ConfigStore
+      const out = await clientReloaded.logout();
+      assert.strictEqual(out.authenticated, false);
+      assert.strictEqual(logoutCalled, true);
+      assert.strictEqual(new ConfigStore(tmp, logger).getBackendConfig().accessToken, '');
+
+      // 5. Modo 'remote' sem login exige autenticação (AUTH_REQUIRED), enquanto 'hybrid' cai no local
+      clientReloaded.configure({ mode: 'remote' });
+      let authErrCode = '';
+      try {
+        await clientReloaded.withFallback(() => clientReloaded.getClubBootstrap(), () => ({ source: 'local' }));
+      } catch (err) {
+        authErrCode = err.code;
+      }
+      assert.strictEqual(authErrCode, 'AUTH_REQUIRED');
+
+      // 6. Login com senha certa funciona e senha errada falha
+      let badLoginFailed = false;
+      try {
+        await clientReloaded.login({ email: 'joao@rlut.gg', password: 'errada' });
+      } catch {
+        badLoginFailed = true;
+      }
+      assert.strictEqual(badLoginFailed, true);
+      const okLogin = await clientReloaded.login({ email: 'joao@rlut.gg', password: 'senha123' });
+      assert.strictEqual(okLogin.authenticated, true);
+      assert.strictEqual(clientReloaded.getConnectionSummary().state, 'online');
+    } finally {
+      await new Promise(resolve => srv.close(resolve));
+      fs.rmSync(tmp, { recursive: true, force: true });
     }
   });
 
